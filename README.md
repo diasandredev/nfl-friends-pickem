@@ -1,161 +1,169 @@
 <div align="center">
   <img src="apps/web/public/icon.svg" alt="NFL Friends Pick'em Logo" width="96" />
   <h1>NFL Friends Pick'em</h1>
-  <p>Bolão dos Playoffs e da Temporada da NFL entre amigos — responsivo para desktop e celular (PWA), com sincronização automática pela ESPN e hospedado em domínio único no Cloudflare Workers + D1 (Free Tier).</p>
+  <p>A responsive (desktop &amp; mobile PWA) NFL Pick'em web app for private friend leagues — featuring automatic ESPN schedule &amp; score sync, flexible per-round scoring rules, anti-copy kickoff locks, and single-domain edge deployment on Cloudflare Workers + D1 (Free Tier).</p>
 </div>
 
 ---
 
-## Funcionalidades
+## Features
 
-### 🏈 Ligas Flexíveis & Sincronização ESPN
-- **Escopo configurável ao criar o bolão**: **Apenas Playoffs** (`PLAYOFFS`), **Temporada Regular** (`REGULAR_SEASON`) ou **Temporada Completa** (`FULL_SEASON`).
-- **Sincronização automática**: busca confrontos, horários de kickoff e placares finais diretamente na API pública da ESPN, ignorando Pro Bowl e mapeando corretamente do Wild Card ao Super Bowl.
-- **Otimizado para Cloudflare Free Tier**: cron diário (`0 9 * * *`), auto-sync sob demanda a cada 6 horas, skip de escritas idempotentes no D1 e botão manual para o comissário atualizar na hora que quiser.
+### 🏈 Flexible League Formats & ESPN Sync
+- **Configurable Competition Scope**: Create leagues for **Playoffs Only** (`PLAYOFFS`), **Regular Season** (`REGULAR_SEASON`), or **Full Season** (`FULL_SEASON`).
+- **Automatic ESPN Sync**: Fetches official matchups, kickoff timestamps (stored in UTC and displayed in each user's local timezone), and final scores from the public ESPN scoreboard API — automatically skipping the Pro Bowl and mapping Wild Card through Super Bowl.
+- **Cloudflare Free Tier Friendly**: Lightweight daily cron (`0 9 * * *`), 6-hour on-demand stale sync, idempotent D1 upsert skipping (zero writes when unchanged), plus a manual **Sync ESPN** trigger for commissioners.
 
-### 🏆 Motor de Pontuação (`calculateGamePoints`)
-1. **Critério A — Acerto do Vencedor (Base):** `+3 pontos` (`points_winner`), independente dos bônus de placar.
-2. **Critério B — Bônus de Placar (Exclusão mútua — aplica apenas o maior tier atingido):**
-   - **Tier 1 (`EXACT_SCORE`):** Placar exato dos dois times (`+4 pontos` → máximo de 7 pontos no jogo).
-   - **Tier 2 (`ONE_TEAM_EXACT`):** Placar exato de apenas 1 time (`+2 pontos`), mesmo se errou o vencedor.
-   - **Tier 3 (Fallback):** Avaliado somente se não atingiu Tier 1 nem Tier 2, com dois modos configuráveis:
-     - `FIXED_MARGIN` (padrão): diferença absoluta de até `±2 pontos` em pelo menos um dos times (`+1 ponto`, apenas 1x).
-     - `CLOSEST_POOL`: se nenhum participante cravou nenhum time no jogo, quem tiver a menor diferença absoluta no bolão ganha `+1 ponto`.
-- **Recálculo automático**: alterar pesos ou regras nas configurações do bolão recalcula atomicamente todos os jogos já finalizados.
+### 🏆 Customizable Scoring Engine (`calculateGamePoints`)
+1. **Criterion A — Winner Pick (Base):** `+3 pts` (`points_winner`), awarded independently from score bonuses.
+2. **Criterion B — Score Precision Bonuses:**
+   - **Exact Score (both teams):** `+4 pts` (`points_exact_score`).
+   - **Exact Score (1 team):** `+2 pts` (`points_one_team_exact`), awarded even if the winner pick was wrong.
+   - **Close Margin / Fallback:** configurable between **Fixed Margin** (`±2 pts` by default → `+1 pt`) or **Closest in Pool** (awarded when nobody in the pool hits an exact team score).
+3. **Per-Team vs. Exclusive Bonus Stacking (`bonus_stacking_mode`):**
+   - **Per-Team (`PER_TEAM`):** When both teams aren't exact, evaluates each team independently (e.g., 1 exact team + other team within margin, or 2 teams within margin).
+   - **Exclusive (`EXCLUSIVE_TIER`):** Awards only the highest bonus tier achieved.
+4. **Per-Round Multipliers (`round_multipliers`) & 1-Click Presets:**
+   - Configure custom multipliers per stage (e.g., **Super Bowl 2x**) with 1-click presets (**Especial** / **Clássico**) — no redeployment needed. Changing weights automatically recalculates all finished games.
 
-### 🔒 Anti-Cópia & Painel do Comissário
-- **Trava de horário & sem empates**: palpites só podem ser enviados ou editados enquanto `status = 'OPEN'` e `NOW() < kickoff_at`, com `predicted_home_score != predicted_away_score`.
-- **Modo de revelação configurável**: o comissário escolhe entre liberar palpites automaticamente no kickoff (`AUTO_ON_KICKOFF`) ou liberar manualmente jogo a jogo (`MANUAL_BY_ADMIN`) após o início da partida.
-- **Gestão completa do bolão**: edição de confrontos/horários/status, encerramento manual de placar, promoção/remoção de membros e exclusão do bolão.
+### 🔒 Anti-Copy Privacy & Commissioner Controls
+- **Server-Enforced Kickoff Lock**: Predictions can only be submitted or edited while `status = 'OPEN'` and `NOW() < kickoff_at` (validated in UTC on the Worker), with ties disallowed (`predicted_home_score != predicted_away_score`).
+- **Configurable Reveal Policy**: Reveal everyone's picks automatically at kickoff (`AUTO_ON_KICKOFF`) or manually game-by-game (`MANUAL_BY_ADMIN`).
+- **Full League Management**: Edit matchups/kickoffs, close games manually, promote/remove members, update settings/password/deadline, or delete the pool.
 
-### 📱 Experiência Mobile-First & Convite Rápido
-- **Envio em lote**: preencha vários palpites e salve todos juntos com `PUT /api/pools/:poolId/predictions/batch`.
-- **Convite pelo WhatsApp**: compartilhamento formatado com código (`NFL-XXXX`), link direto (`/?join=CODIGO`) e prazo limite de entrada (`join_deadline`).
+### 📱 Mobile-First PWA & Quick Invites
+- **Batch Prediction Saving**: Fill out multiple games in a week/round and save them atomically via `PUT /api/pools/:poolId/predictions/batch`.
+- **WhatsApp Invite Sharing**: One-click formatted invite message with league code (`NFL-XXXX`), direct join link (`/?join=CODE`), and join deadline.
 
 ---
 
-## Arquitetura do Monorepo
+## Architecture
 
 ```text
 nfl-friends-pickem/
 ├── packages/
-│   └── shared/      # Tipos compartilhados, schemas Zod, catálogo dos 32 times da NFL e calculateGamePoints
+│   └── shared/      # Shared TypeScript types, Zod schemas, 32-team NFL catalog, and calculateGamePoints
 ├── apps/
-│   ├── server/      # Cloudflare Worker (Hono) + Cloudflare D1 + Better Auth (Google OAuth) + migrations SQL
-│   └── web/         # React 19 + Vite + TypeScript + Tailwind CSS + TanStack Query (PWA mobile-first + desktop)
+│   ├── server/      # Cloudflare Worker (Hono) + Cloudflare D1 + Better Auth (Google OAuth) + SQL migrations
+│   └── web/         # React 19 + Vite + TypeScript + Tailwind CSS + TanStack Query (mobile-first PWA + desktop)
 └── package.json     # Bun workspaces
 ```
 
 ---
 
-## Principais Rotas da API (Hono)
+## API Routes (Hono)
 
-- `GET /api/health` — Healthcheck da API
-- `GET /api/auth/providers` e `/api/auth/*` — Google OAuth via Better Auth (e dev bypass local em `localhost`)
-- `GET /api/me` — Perfil do usuário autenticado
-- `GET /api/pools` — Lista bolões em que o usuário participa
-- `POST /api/pools` — Cria bolão (gera `invite_code`, hash PBKDF2-SHA256 da senha, `join_deadline`, `scoring_config` e sincroniza jogos iniciais na ESPN)
-- `POST /api/pools/join` — Entra no bolão validando `invite_code`, `join_deadline` e senha
-- `GET /api/pools/:poolId` — Detalhes do bolão, jogos (com filtro anti-cópia), membros e classificação
-- `PATCH /api/pools/:poolId` e `DELETE /api/pools/:poolId` — Comissário atualiza configurações (com recálculo) ou exclui o bolão
-- `PATCH /api/pools/:poolId/members/:userId` e `DELETE /api/pools/:poolId/members/:userId` — Promove/rebaixa comissários, remove membro ou sai do bolão (`me`)
-- `GET /api/pools/:poolId/leaderboard` — Classificação geral ou filtrada por `?round=` / `?week=`
-- `POST /api/pools/:poolId/sync` — Comissário força sincronização imediata com a ESPN
-- `PUT /api/pools/:poolId/games/:gameId/prediction` e `PUT /api/pools/:poolId/predictions/batch` — Salva palpite individual ou em lote antes do kickoff
-- `GET /api/pools/:poolId/games/:gameId/predictions` — Lista palpites respeitando trava de visibilidade
-- `PATCH /api/pools/:poolId/games/:gameId` — Comissário edita confronto, kickoff, status ou liberação de palpites
-- `POST /api/pools/:poolId/games/:gameId/finish` — Comissário encerra partida manualmente e grava pontuação via `db.batch`
+- `GET /api/health` — Healthcheck
+- `GET /api/auth/providers` & `/api/auth/*` — Google OAuth via Better Auth (plus localhost-only dev bypass)
+- `GET /api/me` — Authenticated user profile
+- `GET /api/pools` — List pools the user belongs to
+- `POST /api/pools` — Create a pool (generates `invite_code`, PBKDF2-SHA256 password hash, `join_deadline`, `scoring_config`, and initial ESPN sync)
+- `POST /api/pools/join` — Join a pool with `invite_code`, deadline check, and password verification
+- `GET /api/pools/:poolId` — Pool details, games (with anti-copy visibility filter), members, and standings
+- `PATCH /api/pools/:poolId` & `DELETE /api/pools/:poolId` — Update pool settings (with automatic score recalculation) or delete pool
+- `PATCH /api/pools/:poolId/members/:userId` & `DELETE /api/pools/:poolId/members/:userId` — Promote/demote commissioners, remove a member, or leave pool (`me`)
+- `GET /api/pools/:poolId/leaderboard` — Overall or filtered (`?round=`, `?week=`) standings
+- `POST /api/pools/:poolId/sync` — Commissioner triggers immediate ESPN sync
+- `PUT /api/pools/:poolId/games/:gameId/prediction` & `PUT /api/pools/:poolId/predictions/batch` — Save single or batch predictions before kickoff
+- `GET /api/pools/:poolId/games/:gameId/predictions` — List game predictions respecting visibility rules
+- `PATCH /api/pools/:poolId/games/:gameId` — Commissioner updates teams, kickoff, status, or manual reveal
+- `POST /api/pools/:poolId/games/:gameId/finish` — Commissioner manually finishes a game and scores predictions atomically via `db.batch`
 
 ---
 
-## Desenvolvimento Local
+## Getting Started
 
-### Pré-requisitos
+### Prerequisites
 - [Bun](https://bun.sh/) (v1.1+)
-- Conta na Cloudflare (plano Free compatível) para deploy em produção
+- A Cloudflare account (free tier supported) for production deploys
 
-### Passo a passo
+### Local Development
 
-1. **Instalar dependências:**
+1. **Clone & install dependencies:**
    ```bash
+   git clone https://github.com/diasandredev/nfl-friends-pickem.git
+   cd nfl-friends-pickem
    bun install
    ```
 
-2. **Configurar variáveis de ambiente:**
-   - Copie `.env.example` para `.env` (deixe `VITE_API_URL` vazio para usar o proxy `/api` do Vite).
-   - Copie `apps/server/.dev.vars.example` para `apps/server/.dev.vars` (já inclui `DEV_AUTH_BYPASS=true` para login rápido em `http://localhost:5173`).
+2. **Configure environment files:**
+   - Copy `.env.example` to `.env` (leave `VITE_API_URL` empty to use the Vite `/api` proxy).
+   - Copy `apps/server/.dev.vars.example` to `apps/server/.dev.vars` (includes `DEV_AUTH_BYPASS=true` for instant local sign-in on `http://localhost:5173`).
 
-3. **Aplicar migrações SQL no D1 local:**
+3. **Apply local D1 migrations:**
    ```bash
    bun run migrations:local
    ```
 
-4. **Rodar backend e frontend (dois terminais):**
+4. **Run backend & frontend (two terminals):**
    ```bash
-   bun run dev:server   # Worker + D1 local em http://127.0.0.1:8787
-   bun run dev:web      # Vite em http://localhost:5173 (proxy /api -> 8787)
+   bun run dev:server   # Worker + local D1 on http://127.0.0.1:8787
+   bun run dev:web      # Vite on http://localhost:5173 (proxies /api -> 8787)
    ```
 
-5. Acesse `http://localhost:5173`.
+5. Open `http://localhost:5173`.
 
 ---
 
-## Deploy (Cloudflare Workers + D1 — Free Tier)
+## Deployment (Cloudflare Workers + D1 — Free Tier)
 
-1. Autentique o Wrangler e crie o banco D1 (caso ainda não exista):
+1. Authenticate Wrangler and create your D1 database:
    ```bash
    bunx wrangler login
    bunx wrangler d1 create nfl-friends-pickem --config apps/server/wrangler.jsonc
    ```
 
-2. Atualize `account_id` e `database_id` em `apps/server/wrangler.jsonc`.
+2. Update `account_id` and `database_id` in `apps/server/wrangler.jsonc`.
 
-3. Aplique as migrações no D1 de produção:
+3. Apply remote D1 migrations:
    ```bash
    bun run migrations:remote
    ```
 
-4. Configure os secrets no Worker:
+4. Configure Worker secrets:
    ```bash
    bunx wrangler secret put BETTER_AUTH_SECRET --config apps/server/wrangler.jsonc
    bunx wrangler secret put BETTER_AUTH_URL --config apps/server/wrangler.jsonc
 
-   # Google OAuth (obrigatório em produção)
+   # Google OAuth (required in production)
    bunx wrangler secret put GOOGLE_CLIENT_ID --config apps/server/wrangler.jsonc
    bunx wrangler secret put GOOGLE_CLIENT_SECRET --config apps/server/wrangler.jsonc
    ```
-   No **Google Cloud Console**, cadastre em *Authorized redirect URIs*:
+   In **Google Cloud Console**, add the following **Authorized redirect URI**:
    ```text
-   https://<sua-url>.workers.dev/api/auth/callback/google
+   https://<your-worker-url>.workers.dev/api/auth/callback/google
    ```
 
-5. Faça o build do frontend e publique Worker + Static Assets em domínio único:
+5. Build and deploy frontend + Worker together:
    ```bash
    bun run deploy
-   # Ou publique uma versão de preview antes:
+   # Or upload a preview version first:
    bun run deploy:preview
    ```
 
 ---
 
-## Scripts Disponíveis
+## Available Scripts
 
-| Comando | Descrição |
+| Command | Description |
 | :--- | :--- |
-| `bun run dev:server` | Inicia Cloudflare Worker + D1 local (`http://127.0.0.1:8787`) |
-| `bun run dev:web` | Inicia Vite dev server (`http://localhost:5173`) |
-| `bun run build` | Build de produção do frontend (`apps/web/dist`) |
-| `bun run typecheck` | Checagem TypeScript estrita (`shared`, `server`, `web`) |
-| `bun run test` | Executa testes Vitest (`shared` e `server`) |
-| `bun run migrations:local` | Aplica migrações SQL no D1 local |
-| `bun run migrations:remote` | Aplica migrações SQL no D1 de produção |
-| `bun run deploy` | Build do frontend + deploy do Worker com Assets no Cloudflare |
-| `bun run deploy:preview` | Build do frontend + upload de versão de preview no Cloudflare |
+| `bun run dev:server` | Start local Cloudflare Worker + local D1 (`http://127.0.0.1:8787`) |
+| `bun run dev:web` | Start Vite dev server (`http://localhost:5173`) |
+| `bun run build` | Build the frontend for production (`apps/web/dist`) |
+| `bun run typecheck` | Strict TypeScript check across `shared`, `server`, and `web` |
+| `bun run test` | Run Vitest suites (`shared` and `server`) |
+| `bun run migrations:local` | Apply D1 SQL migrations locally |
+| `bun run migrations:remote` | Apply D1 SQL migrations to production D1 |
+| `bun run deploy` | Build frontend and deploy Worker + Static Assets to Cloudflare |
+| `bun run deploy:preview` | Build frontend and upload a Cloudflare preview version |
 
 ---
 
-## Stack Tecnológica
+## Tech Stack
 
 - **Frontend:** React 19, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router, Lucide Icons, Sonner
 - **Backend:** Cloudflare Workers, Hono, Cloudflare D1 (SQLite), Better Auth (`kysely-d1`), Zod
-- **Monorepo:** Bun workspaces (`@nfl-pickem/shared`, `@nfl-pickem/server`, `@nfl-pickem/web`)
+- **Runtime:** Bun workspaces
+
+## License
+
+This project is private and proprietary.
