@@ -36,3 +36,4 @@ apps/*/dist
 
 .agents
 .opencode
+*.xlsx
