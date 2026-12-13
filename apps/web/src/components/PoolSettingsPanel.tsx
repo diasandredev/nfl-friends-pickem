@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Save, Sliders } from 'lucide-react';
+import { AlertTriangle, Save } from 'lucide-react';
 import type {
   PoolSummary,
   PredictionsVisibilityMode,
-  Tier3Mode,
+  ScoringConfig,
   UpdatePoolSettingsInput,
 } from '@nfl-pickem/shared';
 import { toast } from 'sonner';
+import { ScoringConfigFields } from './ScoringConfigFields';
 
 interface PoolSettingsPanelProps {
   pool: PoolSummary;
@@ -34,13 +35,7 @@ export const PoolSettingsPanel: React.FC<PoolSettingsPanelProps> = ({
     pool.predictions_visibility_mode ?? 'AUTO_ON_KICKOFF',
   );
 
-  const [pointsWinner, setPointsWinner] = useState(pool.scoring_config.points_winner);
-  const [pointsExact, setPointsExact] = useState(pool.scoring_config.points_exact_score);
-  const [pointsOneTeam, setPointsOneTeam] = useState(pool.scoring_config.points_one_team_exact);
-  const [tier3Mode, setTier3Mode] = useState<Tier3Mode>(pool.scoring_config.tier3_mode);
-  const [closeMargin, setCloseMargin] = useState(pool.scoring_config.close_score_margin);
-  const [pointsClose, setPointsClose] = useState(pool.scoring_config.points_close_score);
-  const [pointsClosest, setPointsClosest] = useState(pool.scoring_config.points_closest_pool);
+  const [scoringConfig, setScoringConfig] = useState<ScoringConfig>({ ...pool.scoring_config });
 
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -70,15 +65,7 @@ export const PoolSettingsPanel: React.FC<PoolSettingsPanelProps> = ({
         join_deadline: deadlineDate.toISOString(),
         ...(newPassword.trim() ? { join_password: newPassword.trim() } : {}),
         predictions_visibility_mode: visibilityMode,
-        scoring_config: {
-          points_winner: pointsWinner,
-          points_exact_score: pointsExact,
-          points_one_team_exact: pointsOneTeam,
-          tier3_mode: tier3Mode,
-          close_score_margin: closeMargin,
-          points_close_score: pointsClose,
-          points_closest_pool: pointsClosest,
-        },
+        scoring_config: scoringConfig,
       });
       setNewPassword('');
     } finally {
@@ -186,110 +173,7 @@ export const PoolSettingsPanel: React.FC<PoolSettingsPanelProps> = ({
         </div>
 
         {/* Scoring Weights */}
-        <div className="rounded-xl border border-[#222936] bg-[#0D1017] p-4">
-          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-            <Sliders className="h-4 w-4" /> Regras de Pontuação
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">Vencedor (A)</label>
-              <input
-                type="number"
-                min={0}
-                value={pointsWinner}
-                onChange={(e) => setPointsWinner(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">Cravado (T1)</label>
-              <input
-                type="number"
-                min={0}
-                value={pointsExact}
-                onChange={(e) => setPointsExact(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">1 Time (T2)</label>
-              <input
-                type="number"
-                min={0}
-                value={pointsOneTeam}
-                onChange={(e) => setPointsOneTeam(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setTier3Mode('FIXED_MARGIN')}
-              className={`rounded-xl border px-3 py-2 text-left text-xs transition ${
-                tier3Mode === 'FIXED_MARGIN'
-                  ? 'border-white/70 bg-[#161B24] text-white'
-                  : 'border-[#222936] bg-[#12161E] text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <div className="font-bold">Margem Fixa</div>
-              <div className="mt-0.5 text-[11px] opacity-75">Diferença até ±{closeMargin} pts</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTier3Mode('CLOSEST_POOL')}
-              className={`rounded-xl border px-3 py-2 text-left text-xs transition ${
-                tier3Mode === 'CLOSEST_POOL'
-                  ? 'border-white/70 bg-[#161B24] text-white'
-                  : 'border-[#222936] bg-[#12161E] text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <div className="font-bold">Mais Próximo</div>
-              <div className="mt-0.5 text-[11px] opacity-75">Menor erro do bolão</div>
-            </button>
-          </div>
-
-          {tier3Mode === 'FIXED_MARGIN' ? (
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-[11px] text-slate-400">Margem (± pts)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={closeMargin}
-                  onChange={(e) => setCloseMargin(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-slate-400">Pontos Tier 3</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pointsClose}
-                  onChange={(e) => setPointsClose(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="mt-3">
-              <label className="mb-1 block text-[11px] text-slate-400">
-                Pontos Mais Próximo do Bolão (Tier 3)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={pointsClosest}
-                onChange={(e) => setPointsClosest(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#262E3D] bg-[#12161E] px-3 py-2 text-center font-display text-base font-bold text-white tabular-nums"
-              />
-            </div>
-          )}
-        </div>
+        <ScoringConfigFields value={scoringConfig} onChange={setScoringConfig} />
 
         <div className="flex justify-end pt-1">
           <button

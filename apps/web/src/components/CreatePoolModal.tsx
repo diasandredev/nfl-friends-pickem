@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { X, Trophy, Lock, Calendar, Sliders } from 'lucide-react';
+import { X, Trophy, Lock, Calendar } from 'lucide-react';
 import {
   DEFAULT_SCORING_CONFIG,
   type CompetitionScope,
   type CreatePoolInput,
   type PredictionsVisibilityMode,
-  type Tier3Mode,
+  type ScoringConfig,
 } from '@nfl-pickem/shared';
 import { toast } from 'sonner';
+import { ScoringConfigFields } from './ScoringConfigFields';
 
 interface CreatePoolModalProps {
   open: boolean;
@@ -29,13 +30,7 @@ export const CreatePoolModal: React.FC<CreatePoolModalProps> = ({ open, onClose,
   const [visibilityMode, setVisibilityMode] = useState<PredictionsVisibilityMode>('AUTO_ON_KICKOFF');
   const [joinPassword, setJoinPassword] = useState('');
   const [joinDeadline, setJoinDeadline] = useState(defaultDeadlineInputValue);
-  const [pointsWinner, setPointsWinner] = useState(DEFAULT_SCORING_CONFIG.points_winner);
-  const [pointsExact, setPointsExact] = useState(DEFAULT_SCORING_CONFIG.points_exact_score);
-  const [pointsOneTeam, setPointsOneTeam] = useState(DEFAULT_SCORING_CONFIG.points_one_team_exact);
-  const [tier3Mode, setTier3Mode] = useState<Tier3Mode>(DEFAULT_SCORING_CONFIG.tier3_mode);
-  const [closeMargin, setCloseMargin] = useState(DEFAULT_SCORING_CONFIG.close_score_margin);
-  const [pointsClose, setPointsClose] = useState(DEFAULT_SCORING_CONFIG.points_close_score);
-  const [pointsClosest, setPointsClosest] = useState(DEFAULT_SCORING_CONFIG.points_closest_pool);
+  const [scoringConfig, setScoringConfig] = useState<ScoringConfig>({ ...DEFAULT_SCORING_CONFIG });
   const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
@@ -63,15 +58,7 @@ export const CreatePoolModal: React.FC<CreatePoolModalProps> = ({ open, onClose,
         predictions_visibility_mode: visibilityMode,
         join_password: joinPassword.trim(),
         join_deadline: deadlineDate.toISOString(),
-        scoring_config: {
-          points_winner: pointsWinner,
-          points_exact_score: pointsExact,
-          points_one_team_exact: pointsOneTeam,
-          tier3_mode: tier3Mode,
-          close_score_margin: closeMargin,
-          points_close_score: pointsClose,
-          points_closest_pool: pointsClosest,
-        },
+        scoring_config: scoringConfig,
       });
       setName('');
       setDescription('');
@@ -264,115 +251,7 @@ export const CreatePoolModal: React.FC<CreatePoolModalProps> = ({ open, onClose,
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-            <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-              <Sliders className="h-4 w-4" /> Pesos da Pontuação (Padrão NFL)
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="mb-1 block text-[11px] text-slate-400">Vencedor (A)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pointsWinner}
-                  onChange={(e) => setPointsWinner(Number(e.target.value))}
-                  className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-slate-400">Cravado (T1)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pointsExact}
-                  onChange={(e) => setPointsExact(Number(e.target.value))}
-                  className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] text-slate-400">1 Time (T2)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pointsOneTeam}
-                  onChange={(e) => setPointsOneTeam(Number(e.target.value))}
-                  className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Modo do Tier 3 (Fallback)
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTier3Mode('FIXED_MARGIN')}
-                  className={`rounded-xl border px-3 py-2 text-left text-xs transition ${
-                    tier3Mode === 'FIXED_MARGIN'
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <div className="font-bold">Margem Fixa</div>
-                  <div className="mt-0.5 text-[11px] opacity-80">Diferença até ±{closeMargin} pts</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTier3Mode('CLOSEST_POOL')}
-                  className={`rounded-xl border px-3 py-2 text-left text-xs transition ${
-                    tier3Mode === 'CLOSEST_POOL'
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <div className="font-bold">Mais Próximo</div>
-                  <div className="mt-0.5 text-[11px] opacity-80">Menor erro do bolão</div>
-                </button>
-              </div>
-            </div>
-
-            {tier3Mode === 'FIXED_MARGIN' ? (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Margem (± pts)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={closeMargin}
-                    onChange={(e) => setCloseMargin(Number(e.target.value))}
-                    className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Pontos Tier 3</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={pointsClose}
-                    onChange={(e) => setPointsClose(Number(e.target.value))}
-                    className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3">
-                <label className="mb-1 block text-[11px] text-slate-400">
-                  Pontos Mais Próximo do Bolão (Tier 3)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pointsClosest}
-                  onChange={(e) => setPointsClosest(Number(e.target.value))}
-                  className="tabular-nums-mono w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white"
-                />
-              </div>
-            )}
-          </div>
+          <ScoringConfigFields value={scoringConfig} onChange={setScoringConfig} />
 
           </div>
 
