@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -148,6 +148,7 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
   const [selectedBucket, setSelectedBucket] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | GameStatus>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const activeBucketBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [lastResults, setLastResults] = useState<{
     gameLabel: string;
@@ -195,6 +196,15 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
     );
     setSelectedBucket(active?.key ?? buckets[0].key);
   }, [buckets, selectedBucket]);
+
+  useEffect(() => {
+    if (adminSection !== 'games' || !selectedBucket) return;
+    activeBucketBtnRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [adminSection, selectedBucket, buckets.length]);
 
   const counts = useMemo(() => {
     let open = 0;
@@ -447,6 +457,7 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
               return (
                 <button
                   key={b.key}
+                  ref={isActive ? activeBucketBtnRef : undefined}
                   type="button"
                   onClick={() => setSelectedBucket(b.key)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${

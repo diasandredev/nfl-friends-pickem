@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -84,6 +84,7 @@ export const PoolDetailPage: React.FC = () => {
   const [batchSaving, setBatchSaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const activeWeekBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const poolQuery = useQuery({
     queryKey: ['pool', poolId],
@@ -130,6 +131,15 @@ export const PoolDetailPage: React.FC = () => {
     }
     setPhaseInitialized(true);
   }, [data, phaseInitialized, regularGames, definedPlayoffGames.length]);
+
+  useEffect(() => {
+    if (activeTab !== 'games' || phase !== 'REGULAR') return;
+    activeWeekBtnRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [activeTab, phase, selectedWeek, regularWeeks.length]);
 
   const pendingByWeek = useMemo(() => {
     const map = new Map<number, number>();
@@ -542,6 +552,7 @@ export const PoolDetailPage: React.FC = () => {
                       return (
                         <button
                           key={week}
+                          ref={isActive ? activeWeekBtnRef : undefined}
                           type="button"
                           onClick={() => setSelectedWeek(week)}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
