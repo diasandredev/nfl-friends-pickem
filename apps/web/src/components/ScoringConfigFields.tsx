@@ -113,7 +113,7 @@ export const ScoringConfigFields: React.FC<ScoringConfigFieldsProps> = ({
                 : 'border-[#222936] bg-[#12161E] text-slate-300 hover:border-[#333E52]'
             }`}
           >
-            <div className="font-bold">Bolão 2026 (Planilha da Turma)</div>
+            <div className="font-bold">Especial (Super Bowl 2x)</div>
             <div className="mt-0.5 text-[11px] opacity-80">
               3 / 4 / 2 / ±2 (+1) • Bônus por time • Super Bowl 2x
             </div>
@@ -132,7 +132,7 @@ export const ScoringConfigFields: React.FC<ScoringConfigFieldsProps> = ({
                 : 'border-[#222936] bg-[#12161E] text-slate-300 hover:border-[#333E52]'
             }`}
           >
-            <div className="font-bold">Clássico (Exclusivo 1x)</div>
+            <div className="font-bold">Clássico (1x)</div>
             <div className="mt-0.5 text-[11px] opacity-80">
               3 / 4 / 2 / ±2 (+1) • Só maior bônus • 1x em todas as fases
             </div>
