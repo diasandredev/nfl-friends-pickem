@@ -1,6 +1,11 @@
 import React from 'react';
 import { Award, CheckCircle2, Flame, Target, Trophy } from 'lucide-react';
-import type { PredictionsVisibilityMode, ScoringConfig } from '@nfl-pickem/shared';
+import {
+  PLAYOFF_ROUND_LABELS,
+  PLAYOFF_ROUNDS,
+  type PredictionsVisibilityMode,
+  type ScoringConfig,
+} from '@nfl-pickem/shared';
 
 interface ScoringRulesCardProps {
   config: ScoringConfig;
@@ -12,6 +17,10 @@ export const ScoringRulesCard: React.FC<ScoringRulesCardProps> = ({
   visibilityMode = 'AUTO_ON_KICKOFF',
 }) => {
   const maxPointsPerGame = config.points_winner + config.points_exact_score;
+  const isPerTeam = config.bonus_stacking_mode === 'PER_TEAM';
+  const nonDefaultMultipliers = PLAYOFF_ROUNDS.filter(
+    (r) => (config.round_multipliers?.[r] ?? 1) !== 1,
+  );
 
   return (
     <div className="space-y-4">
@@ -64,8 +73,18 @@ export const ScoringRulesCard: React.FC<ScoringRulesCardProps> = ({
               </span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Os tiers abaixo são <strong className="text-slate-200">mutuamente exclusivos</strong>:
-              você recebe apenas o maior tier atingido naquele jogo (não acumulam entre si).
+              {isPerTeam ? (
+                <>
+                  Modo <strong className="text-slate-200">Por Time</strong>: se não cravar ambos os
+                  times, cada time é avaliado separadamente (ex.: 1 time cravado + outro na margem,
+                  ou 2 times na margem somam os bônus).
+                </>
+              ) : (
+                <>
+                  Os tiers abaixo são <strong className="text-slate-200">mutuamente exclusivos</strong>:
+                  você recebe apenas o maior tier atingido naquele jogo (não acumulam entre si).
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -136,6 +155,33 @@ export const ScoringRulesCard: React.FC<ScoringRulesCardProps> = ({
           </div>
         </div>
       </div>
+
+      {nonDefaultMultipliers.length > 0 ? (
+        <div className="broadcast-card rounded-2xl p-5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300">
+            Multiplicadores por Etapa
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            Fases especiais multiplicam tanto o acerto do vencedor quanto os bônus de placar:
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            {nonDefaultMultipliers.map((round) => {
+              const mult = config.round_multipliers?.[round] ?? 1;
+              const roundMax = Math.round(maxPointsPerGame * mult * 100) / 100;
+              return (
+                <div
+                  key={round}
+                  className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs"
+                >
+                  <span className="font-bold text-white">{PLAYOFF_ROUND_LABELS[round]}</span>
+                  <span className="font-mono font-extrabold text-amber-300">{mult}x</span>
+                  <span className="text-slate-400">(máx. {roundMax} pts)</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <div className="broadcast-card rounded-2xl p-4 text-xs leading-relaxed text-slate-400">
         <strong className="text-slate-200">Regra anti-cópia e revelação dos palpites:</strong>{' '}

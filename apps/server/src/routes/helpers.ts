@@ -343,7 +343,7 @@ export async function recalculatePoolScores(
         predicted_away_score: p.predicted_away_score,
       })),
       scoringConfig,
-      { allowActualTie: game.round === 'REGULAR_SEASON' },
+      { allowActualTie: game.round === 'REGULAR_SEASON', round: game.round },
     );
 
     recalculatedGames += 1;

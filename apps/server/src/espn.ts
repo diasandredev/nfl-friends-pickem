@@ -544,7 +544,7 @@ async function applyEspnGamesToPool(
             predicted_away_score: p.predicted_away_score,
           })),
           scoringConfig,
-          { allowActualTie: finished.round === 'REGULAR_SEASON' },
+          { allowActualTie: finished.round === 'REGULAR_SEASON', round: finished.round },
         );
 
         newlyScoredGames += 1;

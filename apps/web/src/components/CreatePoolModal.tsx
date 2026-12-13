@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Trophy, Lock, Calendar } from 'lucide-react';
 import {
-  DEFAULT_SCORING_CONFIG,
+  SCORING_PRESETS,
   type CompetitionScope,
   type CreatePoolInput,
   type PredictionsVisibilityMode,
@@ -30,7 +30,10 @@ export const CreatePoolModal: React.FC<CreatePoolModalProps> = ({ open, onClose,
   const [visibilityMode, setVisibilityMode] = useState<PredictionsVisibilityMode>('AUTO_ON_KICKOFF');
   const [joinPassword, setJoinPassword] = useState('');
   const [joinDeadline, setJoinDeadline] = useState(defaultDeadlineInputValue);
-  const [scoringConfig, setScoringConfig] = useState<ScoringConfig>({ ...DEFAULT_SCORING_CONFIG });
+  const [scoringConfig, setScoringConfig] = useState<ScoringConfig>({
+    ...SCORING_PRESETS.BOLAO_2026,
+    round_multipliers: { ...SCORING_PRESETS.BOLAO_2026.round_multipliers },
+  });
   const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
@@ -251,7 +254,11 @@ export const CreatePoolModal: React.FC<CreatePoolModalProps> = ({ open, onClose,
             </div>
           </div>
 
-          <ScoringConfigFields value={scoringConfig} onChange={setScoringConfig} />
+          <ScoringConfigFields
+            value={scoringConfig}
+            competitionScope={competitionScope}
+            onChange={setScoringConfig}
+          />
 
           </div>
 

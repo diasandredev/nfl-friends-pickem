@@ -11,6 +11,8 @@ export type PlayoffRound =
 export type GameRound = PlayoffRound;
 export type GameStatus = 'LOCKED' | 'OPEN' | 'IN_PROGRESS' | 'FINISHED';
 export type Tier3Mode = 'FIXED_MARGIN' | 'CLOSEST_POOL';
+export type BonusStackingMode = 'EXCLUSIVE_TIER' | 'PER_TEAM';
+export type RoundMultipliers = Record<PlayoffRound, number>;
 export type ScoreTier =
   | 'EXACT_SCORE'
   | 'ONE_TEAM_EXACT'
@@ -54,6 +56,26 @@ export const PLAYOFF_ROUND_LABELS: Record<PlayoffRound, string> = {
 };
 export const GAME_ROUND_LABELS = PLAYOFF_ROUND_LABELS;
 
+export const DEFAULT_ROUND_MULTIPLIERS: RoundMultipliers = {
+  REGULAR_SEASON: 1,
+  WILD_CARD: 1,
+  DIVISIONAL: 1,
+  CONFERENCE: 1,
+  SUPER_BOWL: 1,
+};
+
+const roundMultiplierValueSchema = z.number().min(0.5).max(10).default(1);
+
+export const roundMultipliersSchema = z
+  .object({
+    REGULAR_SEASON: roundMultiplierValueSchema,
+    WILD_CARD: roundMultiplierValueSchema,
+    DIVISIONAL: roundMultiplierValueSchema,
+    CONFERENCE: roundMultiplierValueSchema,
+    SUPER_BOWL: roundMultiplierValueSchema,
+  })
+  .default({ ...DEFAULT_ROUND_MULTIPLIERS });
+
 export interface ScoringConfig {
   points_winner: number;
   points_exact_score: number;
@@ -62,6 +84,8 @@ export interface ScoringConfig {
   close_score_margin: number;
   points_close_score: number;
   points_closest_pool: number;
+  bonus_stacking_mode: BonusStackingMode;
+  round_multipliers: RoundMultipliers;
 }
 
 export const scoringConfigSchema = z.object({
@@ -72,6 +96,23 @@ export const scoringConfigSchema = z.object({
   close_score_margin: z.number().int().min(1).max(20).default(2),
   points_close_score: z.number().int().min(0).max(100).default(1),
   points_closest_pool: z.number().int().min(0).max(100).default(1),
+  bonus_stacking_mode: z.enum(['EXCLUSIVE_TIER', 'PER_TEAM']).default('EXCLUSIVE_TIER'),
+  round_multipliers: z
+    .object({
+      REGULAR_SEASON: roundMultiplierValueSchema.optional(),
+      WILD_CARD: roundMultiplierValueSchema.optional(),
+      DIVISIONAL: roundMultiplierValueSchema.optional(),
+      CONFERENCE: roundMultiplierValueSchema.optional(),
+      SUPER_BOWL: roundMultiplierValueSchema.optional(),
+    })
+    .optional()
+    .transform((raw) => ({
+      REGULAR_SEASON: raw?.REGULAR_SEASON ?? 1,
+      WILD_CARD: raw?.WILD_CARD ?? 1,
+      DIVISIONAL: raw?.DIVISIONAL ?? 1,
+      CONFERENCE: raw?.CONFERENCE ?? 1,
+      SUPER_BOWL: raw?.SUPER_BOWL ?? 1,
+    })),
 });
 
 export interface ScoreReason {

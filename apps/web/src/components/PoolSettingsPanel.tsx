@@ -173,7 +173,11 @@ export const PoolSettingsPanel: React.FC<PoolSettingsPanelProps> = ({
         </div>
 
         {/* Scoring Weights */}
-        <ScoringConfigFields value={scoringConfig} onChange={setScoringConfig} />
+        <ScoringConfigFields
+          value={scoringConfig}
+          competitionScope={pool.competition_scope}
+          onChange={setScoringConfig}
+        />
 
         <div className="flex justify-end pt-1">
           <button

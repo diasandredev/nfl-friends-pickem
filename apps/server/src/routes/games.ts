@@ -438,7 +438,7 @@ gamesRoutes.post('/:poolId/games/:gameId/finish', async (c) => {
       predicted_away_score: p.predicted_away_score,
     })),
     scoringConfig,
-    { allowActualTie: game.round === 'REGULAR_SEASON' },
+    { allowActualTie: game.round === 'REGULAR_SEASON', round: game.round },
   );
 
   const nowIso = new Date().toISOString();

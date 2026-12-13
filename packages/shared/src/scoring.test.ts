@@ -197,4 +197,77 @@ describe('calculateGamePoints', () => {
     expect(normalizeEspnTeamCode('TBD')).toBeNull();
     expect(normalizeEspnTeamCode('AFC')).toBeNull();
   });
+
+  describe('PER_TEAM stacking & round_multipliers (Bolão 2026 rules)', () => {
+    const bolao2026 = {
+      ...DEFAULT_SCORING_CONFIG,
+      bonus_stacking_mode: 'PER_TEAM' as const,
+      round_multipliers: {
+        REGULAR_SEASON: 1,
+        WILD_CARD: 1,
+        DIVISIONAL: 1,
+        CONFERENCE: 1,
+        SUPER_BOWL: 2,
+      },
+    };
+
+    it('stacks 1 team exact + other team close (Bears 31x27 Packers, pick 29x27 -> 3+2+1 = 6 pts)', () => {
+      const results = calculateGamePoints(
+        { actual_home_score: 27, actual_away_score: 31 },
+        [{ user_id: 'johnny', predicted_home_score: 27, predicted_away_score: 29 }],
+        bolao2026,
+        { round: 'WILD_CARD' },
+      );
+
+      expect(results[0]).toMatchObject({
+        hit_winner: true,
+        score_tier: 'ONE_TEAM_EXACT',
+        points_winner: 3,
+        points_score_bonus: 3,
+        points_total: 6,
+      });
+      expect(results[0].reasons).toHaveLength(3);
+    });
+
+    it('stacks close margin on both teams (49ers 17x20 Rams, pick 16x21 -> 3+1+1 = 5 pts)', () => {
+      const results = calculateGamePoints(
+        { actual_home_score: 20, actual_away_score: 17 },
+        [{ user_id: 'dani', predicted_home_score: 21, predicted_away_score: 16 }],
+        bolao2026,
+        { round: 'CONFERENCE' },
+      );
+
+      expect(results[0]).toMatchObject({
+        hit_winner: true,
+        score_tier: 'CLOSE_MARGIN',
+        points_winner: 3,
+        points_score_bonus: 2,
+        points_total: 5,
+      });
+    });
+
+    it('applies 2x multiplier on Super Bowl (Seahawks 29x13 Patriots, pick 27x13 -> 6+4+2 = 12 pts)', () => {
+      const results = calculateGamePoints(
+        { actual_home_score: 13, actual_away_score: 29 },
+        [
+          { user_id: 'ted', predicted_home_score: 13, predicted_away_score: 27 },
+          { user_id: 'exact', predicted_home_score: 13, predicted_away_score: 29 },
+        ],
+        bolao2026,
+        { round: 'SUPER_BOWL' },
+      );
+
+      expect(results.find((r) => r.user_id === 'ted')).toMatchObject({
+        points_winner: 6,
+        points_score_bonus: 6,
+        points_total: 12,
+      });
+      expect(results.find((r) => r.user_id === 'exact')).toMatchObject({
+        score_tier: 'EXACT_SCORE',
+        points_winner: 6,
+        points_score_bonus: 8,
+        points_total: 14,
+      });
+    });
+  });
 });
