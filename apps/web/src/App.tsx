@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { NflBrandMark } from '@/components/NflBrandMark';
 
 const LoginPage = lazy(() =>
   import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
@@ -24,8 +25,12 @@ const queryClient = new QueryClient({
 });
 
 const PageFallback: React.FC = () => (
-  <div className="stadium-bg flex min-h-screen items-center justify-center">
-    <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+  <div className="stadium-bg flex min-h-screen flex-col items-center justify-center gap-4 px-4">
+    <NflBrandMark size="md" />
+    <div className="flex items-center gap-2.5 text-xs font-medium text-slate-400">
+      <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-amber-400" />
+      <span>Carregando NFL Friends Pick&apos;em...</span>
+    </div>
   </div>
 );
 

@@ -88,10 +88,10 @@ export const PoolsHomePage: React.FC = () => {
             <NflBrandMark size="sm" />
             <div>
               <div className="font-display text-lg font-extrabold uppercase leading-none tracking-wider text-white">
-                NFL Pick&apos;em
+                NFL Friends Pick&apos;em
               </div>
               <div className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-                Friends Sweepstakes
+                Bolão da NFL
               </div>
             </div>
           </div>
@@ -135,18 +135,18 @@ export const PoolsHomePage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex shrink-0 flex-wrap gap-2.5 sm:flex-nowrap">
               <button
                 type="button"
                 onClick={() => setShowJoin(true)}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#2C3545] bg-[#181D27] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-100 transition hover:border-[#3B475C] hover:bg-[#1E2532] sm:flex-none"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#2C3545] bg-[#181D27] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-100 transition hover:border-[#3B475C] hover:bg-[#1E2532] sm:flex-none"
               >
                 <Ticket className="h-4 w-4 text-amber-400" /> Entrar com Código
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreate(true)}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#0B0D11] transition hover:bg-slate-200 sm:flex-none"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#0B0D11] transition hover:bg-slate-200 sm:flex-none"
               >
                 <Plus className="h-4 w-4" /> Criar Bolão
               </button>
@@ -157,13 +157,47 @@ export const PoolsHomePage: React.FC = () => {
         {/* Pools Grid */}
         <div className="mt-6">
           {poolsQuery.isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="broadcast-card h-48 animate-pulse rounded-2xl"
-                />
-              ))}
+            <div className="space-y-3" aria-busy="true" aria-label="Carregando bolões">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-500 border-t-amber-400" />
+                <span>Carregando seus bolões...</span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="broadcast-card flex flex-col justify-between rounded-2xl p-5"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 space-y-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-5 w-12 animate-pulse rounded bg-[#1B2230]" />
+                            <div className="h-5 w-24 animate-pulse rounded bg-[#1B2230]" />
+                          </div>
+                          <div className="h-7 w-3/4 animate-pulse rounded-lg bg-[#1B2230]" />
+                          <div className="h-3.5 w-1/2 animate-pulse rounded bg-[#171D29]" />
+                        </div>
+                        <div className="h-8 w-8 shrink-0 animate-pulse rounded-xl bg-[#181D27]" />
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-3 divide-x divide-[#222936] rounded-xl border border-[#222936] bg-[#0D1017] py-3">
+                        {[1, 2, 3].map((col) => (
+                          <div key={col} className="flex flex-col items-center gap-1.5 px-2">
+                            <div className="h-2.5 w-12 animate-pulse rounded bg-[#181D27]" />
+                            <div className="h-5 w-8 animate-pulse rounded bg-[#1E2636]" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-[#222936] pt-3">
+                      <div className="h-3.5 w-32 animate-pulse rounded bg-[#181D27]" />
+                      <div className="h-6 w-20 animate-pulse rounded-lg bg-[#1B2230]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : pools.length === 0 ? (
             <div className="broadcast-card rounded-2xl border-dashed p-10 text-center">

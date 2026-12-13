@@ -1,7 +1,7 @@
 {
-  "name": "NFL Pick'em — Bolão dos Amigos",
+  "name": "NFL Friends Pick'em",
   "short_name": "NFL Pick'em",
-  "description": "Bolão de futebol americano com placares oficiais da ESPN e ranking ao vivo.",
+  "description": "Bolão da NFL entre amigos com placares oficiais da ESPN.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0D11",

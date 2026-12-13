@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="apps/web/public/icon.svg" alt="NFL Friends Sweepstakes Logo" width="96" />
-  <h1>NFL Friends Sweepstakes</h1>
+  <img src="apps/web/public/icon.svg" alt="NFL Friends Pick'em Logo" width="96" />
+  <h1>NFL Friends Pick'em</h1>
   <p>Bolão dos Playoffs e da Temporada da NFL entre amigos — responsivo para desktop e celular (PWA), com sincronização automática pela ESPN e hospedado em domínio único no Cloudflare Workers + D1 (Free Tier).</p>
 </div>
 
