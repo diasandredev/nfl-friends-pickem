@@ -1,0 +1,30 @@
+{
+  "name": "@nfl-pickem/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:preview": "wrangler versions upload --preview-alias preview",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "migrations:local": "wrangler d1 migrations apply nfl-friends-pickem --local",
+    "migrations:remote": "wrangler d1 migrations apply nfl-friends-pickem --remote",
+    "migrations:list": "wrangler d1 migrations list nfl-friends-pickem --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250901.0",
+    "typescript": "^5.8.3",
+    "vitest": "^4.0.14",
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@nfl-pickem/shared": "workspace:*",
+    "better-auth": "^1.7.29",
+    "hono": "^4.7.10",
+    "kysely-d1": "^0.4.0",
+    "zod": "^3.25.76"
+  }
+}

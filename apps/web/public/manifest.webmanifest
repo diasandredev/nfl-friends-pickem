@@ -1,0 +1,17 @@
+{
+  "name": "NFL Pick'em — Bolão dos Amigos",
+  "short_name": "NFL Pick'em",
+  "description": "Bolão de futebol americano com placares oficiais da ESPN e ranking ao vivo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0D11",
+  "theme_color": "#0B0D11",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

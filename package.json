@@ -1,0 +1,19 @@
+{
+  "name": "nfl-friends-pickem-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "bun --filter @nfl-pickem/web dev",
+    "dev:server": "bun --filter @nfl-pickem/server dev",
+    "build": "bun --filter @nfl-pickem/web build",
+    "typecheck": "bun --filter @nfl-pickem/shared typecheck && bun --filter @nfl-pickem/server typecheck && bun --filter @nfl-pickem/web typecheck",
+    "test": "bun --filter @nfl-pickem/shared test && bun --filter @nfl-pickem/server test",
+    "migrations:local": "bun --filter @nfl-pickem/server migrations:local",
+    "migrations:remote": "bun --filter @nfl-pickem/server migrations:remote",
+    "deploy": "bun run build && bun --filter @nfl-pickem/server deploy",
+    "deploy:preview": "bun run build && bun --filter @nfl-pickem/server deploy:preview"
+  }
+}
