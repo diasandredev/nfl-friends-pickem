@@ -7,6 +7,8 @@ import {
   type GameStatus,
   type LeaderboardEntryDTO,
   type PlayoffRound,
+  type PoolActivityAction,
+  type PoolActivityLogDTO,
   type PoolMemberDTO,
   type PoolRole,
   type PredictionDTO,
@@ -383,4 +385,159 @@ export async function recalculatePoolScores(
   }
 
   return recalculatedGames;
+}
+
+export interface ActivityLogRow {
+  id: string;
+  pool_id: string;
+  actor_user_id: string;
+  actor_name: string;
+  actor_avatar_url: string | null;
+  game_id: string | null;
+  action: PoolActivityAction;
+  metadata_json: string | null;
+  created_at: string;
+}
+
+export function prepareActivityLogStatement(
+  db: D1Database,
+  entry: {
+    pool_id: string;
+    actor_user_id: string;
+    game_id?: string | null;
+    action: PoolActivityAction;
+    metadata?: Record<string, unknown>;
+    created_at?: string;
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO pool_activity_logs (
+         id, pool_id, actor_user_id, game_id, action, metadata_json, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      crypto.randomUUID(),
+      entry.pool_id,
+      entry.actor_user_id,
+      entry.game_id ?? null,
+      entry.action,
+      entry.metadata ? JSON.stringify(entry.metadata) : null,
+      entry.created_at ?? new Date().toISOString(),
+    );
+}
+
+export async function insertActivityLog(
+  db: D1Database,
+  entry: Parameters<typeof prepareActivityLogStatement>[1],
+): Promise<void> {
+  try {
+    await prepareActivityLogStatement(db, entry).run();
+  } catch (err) {
+    console.warn('Activity log insert warning:', err);
+  }
+}
+
+function parseMetadata(jsonStr: string | null): Record<string, unknown> {
+  if (!jsonStr) return {};
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function formatActivityLogDTO(
+  row: ActivityLogRow,
+  currentUserId: string,
+  gamesMap: Map<string, Pick<GameRow, 'id' | 'status' | 'kickoff_at' | 'predictions_revealed' | 'away_team' | 'home_team' | 'label'>>,
+  visibilityMode: PredictionsVisibilityMode,
+  nowMs: number,
+): PoolActivityLogDTO {
+  const meta = parseMetadata(row.metadata_json);
+  const game = row.game_id ? gamesMap.get(row.game_id) : undefined;
+  const matchup =
+    (typeof meta.matchup === 'string' && meta.matchup) ||
+    (game?.away_team && game?.home_team ? `${game.away_team} @ ${game.home_team}` : game?.label) ||
+    'jogo';
+
+  let summary = '';
+  let scoreHidden = false;
+
+  switch (row.action) {
+    case 'PREDICTION_SAVED':
+    case 'PREDICTION_UPDATED': {
+      const verb = row.action === 'PREDICTION_UPDATED' ? 'atualizou o palpite' : 'enviou palpite';
+      const isOwn = row.actor_user_id === currentUserId;
+      const revealed = game ? isGameRevealed(game, visibilityMode, nowMs) : false;
+      const awayScore = meta.predicted_away_score;
+      const homeScore = meta.predicted_home_score;
+
+      if ((isOwn || revealed) && typeof awayScore === 'number' && typeof homeScore === 'number') {
+        const awayCode = game?.away_team ?? (typeof meta.away_team === 'string' ? meta.away_team : '');
+        const homeCode = game?.home_team ?? (typeof meta.home_team === 'string' ? meta.home_team : '');
+        const scoreText =
+          awayCode && homeCode
+            ? `${awayCode} ${awayScore} × ${homeScore} ${homeCode}`
+            : `${awayScore} × ${homeScore}`;
+        summary = `${verb} em ${matchup}: ${scoreText}`;
+      } else {
+        scoreHidden = true;
+        summary = `${verb} em ${matchup} (placar oculto até liberação)`;
+      }
+      break;
+    }
+    case 'MEMBER_JOINED':
+      summary = 'entrou no bolão';
+      break;
+    case 'MEMBER_LEFT':
+      summary = 'saiu do bolão';
+      break;
+    case 'MEMBER_REMOVED':
+      summary = `removeu ${typeof meta.target_name === 'string' ? meta.target_name : 'um participante'} do bolão`;
+      break;
+    case 'MEMBER_ROLE_UPDATED':
+      summary =
+        meta.role === 'ADMIN'
+          ? `promoveu ${typeof meta.target_name === 'string' ? meta.target_name : 'um membro'} a Comissário`
+          : `removeu permissão de Comissário de ${typeof meta.target_name === 'string' ? meta.target_name : 'um membro'}`;
+      break;
+    case 'GAME_REVEALED':
+      summary = `liberou os palpites de ${matchup}`;
+      break;
+    case 'GAME_HIDDEN':
+      summary = `ocultou os palpites de ${matchup}`;
+      break;
+    case 'GAME_UPDATED':
+      summary = `atualizou detalhes de ${matchup}`;
+      break;
+    case 'GAME_FINISHED': {
+      const away = meta.actual_away_score;
+      const home = meta.actual_home_score;
+      summary =
+        typeof away === 'number' && typeof home === 'number'
+          ? `encerrou ${matchup} com placar final ${away} × ${home}`
+          : `encerrou ${matchup}`;
+      break;
+    }
+    case 'POOL_SETTINGS_UPDATED':
+      summary = meta.scoring_changed
+        ? 'atualizou configurações e regras de pontuação do bolão'
+        : 'atualizou as configurações do bolão';
+      break;
+  }
+
+  return {
+    id: row.id,
+    pool_id: row.pool_id,
+    actor_user_id: row.actor_user_id,
+    actor_name: row.actor_name,
+    actor_avatar_url: row.actor_avatar_url,
+    game_id: row.game_id,
+    action: row.action,
+    summary,
+    score_hidden: scoreHidden,
+    created_at: row.created_at,
+  };
 }

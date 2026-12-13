@@ -3,7 +3,7 @@ import { generateInviteCode, hashPassword, verifyPassword } from '../crypto.ts';
 import { isAllowedOrigin } from '../http.ts';
 import { createApp } from '../index.ts';
 import type { Env } from '../types.ts';
-import { buildGameDTO } from './helpers.ts';
+import { buildGameDTO, formatActivityLogDTO } from './helpers.ts';
 
 describe('crypto helpers', () => {
   it('hashes and verifies passwords with PBKDF2-SHA256', async () => {
@@ -174,6 +174,43 @@ describe('anti-copy prediction visibility', () => {
     );
     expect(hiddenOverride.has_started).toBe(true);
     expect(hiddenOverride.is_revealed).toBe(false);
+  });
+
+  it('masks predicted scores in activity logs until revealed while allowing own score', () => {
+    const gamesMap = new Map([[gameRow.id, gameRow]]);
+    const logRow = {
+      id: 'log-1',
+      pool_id: 'p1',
+      actor_user_id: 'u2',
+      actor_name: 'Maria',
+      actor_avatar_url: null,
+      game_id: 'g1',
+      action: 'PREDICTION_SAVED' as const,
+      metadata_json: JSON.stringify({
+        matchup: 'DEN @ BUF',
+        away_team: 'DEN',
+        home_team: 'BUF',
+        predicted_away_score: 17,
+        predicted_home_score: 31,
+      }),
+      created_at: '2026-12-15T12:00:00.000Z',
+    };
+
+    // Commissioner (u1) before kickoff cannot see Maria's predicted score
+    const before = formatActivityLogDTO(logRow, 'u1', gamesMap, 'AUTO_ON_KICKOFF', beforeKickoffMs);
+    expect(before.score_hidden).toBe(true);
+    expect(before.summary).not.toContain('17');
+    expect(before.summary).not.toContain('31');
+
+    // Maria (u2) can always see her own log score
+    const own = formatActivityLogDTO(logRow, 'u2', gamesMap, 'AUTO_ON_KICKOFF', beforeKickoffMs);
+    expect(own.score_hidden).toBe(false);
+    expect(own.summary).toContain('17 × 31');
+
+    // After kickoff in AUTO_ON_KICKOFF, everyone sees Maria's score
+    const after = formatActivityLogDTO(logRow, 'u1', gamesMap, 'AUTO_ON_KICKOFF', afterKickoffMs);
+    expect(after.score_hidden).toBe(false);
+    expect(after.summary).toContain('17 × 31');
   });
 });
 

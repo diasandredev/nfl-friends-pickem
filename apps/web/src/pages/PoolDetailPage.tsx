@@ -34,6 +34,7 @@ import {
 import { GameCard } from '@/components/GameCard';
 import { LeaderboardView } from '@/components/LeaderboardView';
 import { NflBrandMark } from '@/components/NflBrandMark';
+import { PoolActivityLog } from '@/components/PoolActivityLog';
 import { ScoringRulesCard } from '@/components/ScoringRulesCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
@@ -168,6 +169,7 @@ export const PoolDetailPage: React.FC = () => {
   const invalidatePool = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['pool', poolId] }),
+      queryClient.invalidateQueries({ queryKey: ['pool-logs', poolId] }),
       queryClient.invalidateQueries({ queryKey: ['pools'] }),
     ]);
   };
@@ -744,6 +746,7 @@ export const PoolDetailPage: React.FC = () => {
               config={pool.scoring_config}
               visibilityMode={pool.predictions_visibility_mode}
             />
+            <PoolActivityLog poolId={pool.id} currentUserId={user?.id ?? ''} />
             {!isAdmin ? (
               <div className="broadcast-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
                 <div>

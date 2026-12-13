@@ -255,6 +255,32 @@ export interface PoolDetailResponse {
   leaderboard: LeaderboardEntryDTO[];
 }
 
+export type PoolActivityAction =
+  | 'MEMBER_JOINED'
+  | 'MEMBER_LEFT'
+  | 'MEMBER_REMOVED'
+  | 'MEMBER_ROLE_UPDATED'
+  | 'PREDICTION_SAVED'
+  | 'PREDICTION_UPDATED'
+  | 'GAME_REVEALED'
+  | 'GAME_HIDDEN'
+  | 'GAME_UPDATED'
+  | 'GAME_FINISHED'
+  | 'POOL_SETTINGS_UPDATED';
+
+export interface PoolActivityLogDTO {
+  id: string;
+  pool_id: string;
+  actor_user_id: string;
+  actor_name: string;
+  actor_avatar_url: string | null;
+  game_id: string | null;
+  action: PoolActivityAction;
+  summary: string;
+  score_hidden: boolean;
+  created_at: string;
+}
+
 const scoreIntSchema = z.number().int().min(0).max(150);
 
 export const createPoolInputSchema = z.object({

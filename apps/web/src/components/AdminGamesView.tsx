@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Eye,
   EyeOff,
   Flag,
+  History,
+  MessageCircle,
   Pencil,
   Save,
   Search,
@@ -30,6 +36,8 @@ import {
   type UserGameScoreResult,
 } from '@nfl-pickem/shared';
 import { toast } from 'sonner';
+import { getWhatsAppShareUrl } from '@/lib/invite';
+import { PoolActivityLog } from './PoolActivityLog';
 import { PoolMembersPanel } from './PoolMembersPanel';
 import { PoolSettingsPanel } from './PoolSettingsPanel';
 
@@ -129,7 +137,8 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
   onUpdateGame,
   onFinishGame,
 }) => {
-  const [adminSection, setAdminSection] = useState<'games' | 'members' | 'settings'>('games');
+  const [adminSection, setAdminSection] = useState<'games' | 'members' | 'logs' | 'settings'>('games');
+  const [expandedPicksGameId, setExpandedPicksGameId] = useState<string | null>(null);
   const [editingGame, setEditingGame] = useState<GameDTO | null>(null);
   const [finishingGame, setFinishingGame] = useState<GameDTO | null>(null);
   const [updatingPolicy, setUpdatingPolicy] = useState(false);
@@ -342,6 +351,17 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setAdminSection('logs')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              adminSection === 'logs'
+                ? 'bg-white text-[#0B0D11]'
+                : 'border border-[#222936] bg-[#0D1017] text-slate-300 hover:text-white'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" /> Logs
+          </button>
+          <button
+            type="button"
             onClick={() => setAdminSection('settings')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               adminSection === 'settings'
@@ -361,6 +381,10 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
           onUpdateRole={onUpdateMemberRole}
           onRemoveMember={onRemoveMember}
         />
+      ) : null}
+
+      {adminSection === 'logs' ? (
+        <PoolActivityLog poolId={pool.id} currentUserId={currentUserId} />
       ) : null}
 
       {adminSection === 'settings' ? (
@@ -525,96 +549,208 @@ export const AdminGamesView: React.FC<AdminGamesViewProps> = ({
           <div className="divide-y divide-[#222936]">
             {filteredGames.map((game) => {
               const isToggling = togglingGameId === game.id;
+              const isExpanded = expandedPicksGameId === game.id;
+              const submittedSet = new Set(game.submitted_user_ids);
+              const submittedMembers = members.filter((m) => submittedSet.has(m.user_id));
+              const pendingMembers = members.filter((m) => !submittedSet.has(m.user_id));
+
               return (
-                <div
-                  key={game.id}
-                  className="flex flex-col gap-3 px-4 py-3 transition hover:bg-[#151A24] sm:flex-row sm:items-center sm:justify-between"
-                >
-                  {/* Matchup & Meta */}
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#222936] bg-[#0D1017] px-2 py-1.5">
-                      <MiniTeamLogo code={game.away_team} />
-                      <span className="font-mono text-[11px] font-bold text-slate-200">
-                        {game.away_team ?? 'TBD'}
-                      </span>
-                      <span className="text-[10px] text-slate-500">@</span>
-                      <span className="font-mono text-[11px] font-bold text-slate-200">
-                        {game.home_team ?? 'TBD'}
-                      </span>
-                      <MiniTeamLogo code={game.home_team} />
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-xs font-semibold text-white">
-                          {game.round === 'REGULAR_SEASON'
-                            ? `Semana ${game.week_number}`
-                            : game.label}
+                <div key={game.id} className="transition hover:bg-[#151A24]">
+                  <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    {/* Matchup & Meta */}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#222936] bg-[#0D1017] px-2 py-1.5">
+                        <MiniTeamLogo code={game.away_team} />
+                        <span className="font-mono text-[11px] font-bold text-slate-200">
+                          {game.away_team ?? 'TBD'}
                         </span>
-                        <StatusPill game={game} />
+                        <span className="text-[10px] text-slate-500">@</span>
+                        <span className="font-mono text-[11px] font-bold text-slate-200">
+                          {game.home_team ?? 'TBD'}
+                        </span>
+                        <MiniTeamLogo code={game.home_team} />
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                        {formatShortKickoff(game.kickoff_at)} • {game.submitted_count} palpite
-                        {game.submitted_count === 1 ? '' : 's'}
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-xs font-semibold text-white">
+                            {game.round === 'REGULAR_SEASON'
+                              ? `Semana ${game.week_number}`
+                              : game.label}
+                          </span>
+                          <StatusPill game={game} />
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 tabular-nums">
+                          <span>{formatShortKickoff(game.kickoff_at)}</span>
+                          <span>•</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedPicksGameId(isExpanded ? null : game.id)
+                            }
+                            className="inline-flex items-center gap-1 font-semibold text-slate-300 transition hover:text-white"
+                            title="Ver quem já preencheu e quem falta palpitar (sem revelar placares)"
+                          >
+                            <Users className="h-3 w-3 text-slate-400" />
+                            <span>
+                              {submittedMembers.length}/{members.length} palpite
+                              {submittedMembers.length === 1 ? '' : 's'}
+                            </span>
+                            {pendingMembers.length > 0 && game.status === 'OPEN' ? (
+                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                {pendingMembers.length} pendente
+                                {pendingMembers.length === 1 ? '' : 's'}
+                              </span>
+                            ) : null}
+                            {isExpanded ? (
+                              <ChevronUp className="h-3 w-3 text-slate-400" />
+                            ) : (
+                              <ChevronDown className="h-3 w-3 text-slate-400" />
+                            )}
+                          </button>
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Restrained Compact Actions */}
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      {game.has_started ? (
+                        <button
+                          type="button"
+                          disabled={isToggling}
+                          onClick={async () => {
+                            setTogglingGameId(game.id);
+                            try {
+                              await onToggleReveal(game.id, !game.is_revealed);
+                            } finally {
+                              setTogglingGameId(null);
+                            }
+                          }}
+                          className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                            game.is_revealed
+                              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                              : 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15'
+                          }`}
+                        >
+                          {game.is_revealed ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              {isToggling ? '...' : 'Liberado'}
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              {isToggling ? '...' : 'Liberar'}
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <span className="px-2 text-[11px] text-slate-500">Pré-kickoff</span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setEditingGame(game)}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#262E3D] bg-[#161B24] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-[#3B475C] hover:text-white"
+                      >
+                        <Pencil className="h-3 w-3 text-slate-400" /> Editar
+                      </button>
+
+                      {game.away_team && game.home_team ? (
+                        <button
+                          type="button"
+                          onClick={() => setFinishingGame(game)}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#262E3D] bg-[#161B24] px-2.5 py-1 text-[11px] font-semibold text-amber-300 transition hover:border-amber-500/45 hover:bg-amber-500/10"
+                        >
+                          <Flag className="h-3 w-3" />
+                          {game.status === 'FINISHED' ? 'Recalcular' : 'Placar'}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
-                  {/* Restrained Compact Actions */}
-                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                    {game.has_started ? (
-                      <button
-                        type="button"
-                        disabled={isToggling}
-                        onClick={async () => {
-                          setTogglingGameId(game.id);
-                          try {
-                            await onToggleReveal(game.id, !game.is_revealed);
-                          } finally {
-                            setTogglingGameId(null);
-                          }
-                        }}
-                        className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
-                          game.is_revealed
-                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
-                            : 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15'
-                        }`}
-                      >
-                        {game.is_revealed ? (
-                          <>
-                            <Eye className="h-3.5 w-3.5" />
-                            {isToggling ? '...' : 'Liberado'}
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" />
-                            {isToggling ? '...' : 'Liberar'}
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <span className="px-2 text-[11px] text-slate-500">Pré-kickoff</span>
-                    )}
+                  {/* Expandable Submission Status Drawer (anti-copy: names only, never scores) */}
+                  {isExpanded ? (
+                    <div className="border-t border-[#222936] bg-[#0D1017] px-4 py-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                            <Check className="h-3 w-3" /> Já palpitaram ({submittedMembers.length})
+                          </div>
+                          {submittedMembers.length === 0 ? (
+                            <p className="text-[11px] text-slate-500">Ninguém enviou ainda.</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {submittedMembers.map((m) => (
+                                <span
+                                  key={m.user_id}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-200"
+                                >
+                                  <Check className="h-2.5 w-2.5" /> {m.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setEditingGame(game)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#262E3D] bg-[#161B24] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-[#3B475C] hover:text-white"
-                    >
-                      <Pencil className="h-3 w-3 text-slate-400" /> Editar
-                    </button>
-
-                    {game.away_team && game.home_team ? (
-                      <button
-                        type="button"
-                        onClick={() => setFinishingGame(game)}
-                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#262E3D] bg-[#161B24] px-2.5 py-1 text-[11px] font-semibold text-amber-300 transition hover:border-amber-500/45 hover:bg-amber-500/10"
-                      >
-                        <Flag className="h-3 w-3" />
-                        {game.status === 'FINISHED' ? 'Recalcular' : 'Placar'}
-                      </button>
-                    ) : null}
-                  </div>
+                        <div>
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                              <Clock className="h-3 w-3" /> Faltam palpitar ({pendingMembers.length})
+                            </span>
+                            {pendingMembers.length > 0 && game.status === 'OPEN' ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const matchupLabel =
+                                    game.away_team && game.home_team
+                                      ? `${game.away_team} @ ${game.home_team}`
+                                      : game.label;
+                                  const names = pendingMembers.map((m) => m.name).join(', ');
+                                  const text = [
+                                    `🏈 *${pool.name}* — Lembrete de palpite!`,
+                                    `Jogo: *${matchupLabel}* (${formatShortKickoff(game.kickoff_at)})`,
+                                    `Ainda faltam enviar: ${names}`,
+                                    `Acesse: ${window.location.origin}/pools/${pool.id}`,
+                                  ].join('\n');
+                                  await navigator.clipboard.writeText(text).catch(() => undefined);
+                                  window.open(
+                                    getWhatsAppShareUrl(text),
+                                    '_blank',
+                                    'noopener,noreferrer',
+                                  );
+                                  toast.success('Lembrete copiado e aberto no WhatsApp!');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20"
+                              >
+                                <MessageCircle className="h-3 w-3" /> Cobrar no WhatsApp
+                              </button>
+                            ) : null}
+                          </div>
+                          {pendingMembers.length === 0 ? (
+                            <p className="text-[11px] text-emerald-300">
+                              Todos os participantes já enviaram palpite!
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {pendingMembers.map((m) => (
+                                <span
+                                  key={m.user_id}
+                                  className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200"
+                                >
+                                  {m.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-2.5 text-[10px] text-slate-500">
+                        Os placares individuais permanecem ocultos até o kickoff/liberação — mesmo
+                        para o Comissário.
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}

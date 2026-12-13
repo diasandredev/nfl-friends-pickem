@@ -6,6 +6,7 @@ import type {
   JoinPoolInput,
   LeaderboardEntryDTO,
   PlayoffRound,
+  PoolActivityLogDTO,
   PoolDetailResponse,
   PoolRole,
   PoolSummary,
@@ -92,6 +93,9 @@ export const api = {
 
   getPoolDetail: (poolId: string) =>
     request<PoolDetailResponse>(`/api/pools/${poolId}`),
+
+  getPoolLogs: (poolId: string, limit = 60) =>
+    request<{ logs: PoolActivityLogDTO[] }>(`/api/pools/${poolId}/logs?limit=${limit}`),
 
   updatePoolSettings: (poolId: string, input: UpdatePoolSettingsInput) =>
     request<{

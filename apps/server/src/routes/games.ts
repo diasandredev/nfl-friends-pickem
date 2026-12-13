@@ -11,7 +11,9 @@ import type { AppEnv } from '../types.ts';
 import {
   buildGameDTO,
   getPoolMembership,
+  insertActivityLog,
   parseScoringConfig,
+  prepareActivityLogStatement,
   type GameRow,
   type PoolRow,
   type PredictionRow,
@@ -74,32 +76,54 @@ gamesRoutes.put('/:poolId/games/:gameId/prediction', async (c) => {
     );
   }
 
+  const existingPred = await db
+    .prepare('SELECT id FROM predictions WHERE pool_id = ? AND game_id = ? AND user_id = ? LIMIT 1')
+    .bind(poolId, gameId, user.id)
+    .first<{ id: string }>();
+
   const nowIso = new Date().toISOString();
   const predictionId = crypto.randomUUID();
+  const matchup =
+    game.away_team && game.home_team ? `${game.away_team} @ ${game.home_team}` : game.label;
 
-  await db
-    .prepare(
-      `INSERT INTO predictions (
-         id, pool_id, game_id, user_id,
-         predicted_home_score, predicted_away_score,
-         created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(pool_id, game_id, user_id) DO UPDATE SET
-         predicted_home_score = excluded.predicted_home_score,
-         predicted_away_score = excluded.predicted_away_score,
-         updated_at = excluded.updated_at`,
-    )
-    .bind(
-      predictionId,
-      poolId,
-      gameId,
-      user.id,
-      parsed.data.predicted_home_score,
-      parsed.data.predicted_away_score,
-      nowIso,
-      nowIso,
-    )
-    .run();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO predictions (
+           id, pool_id, game_id, user_id,
+           predicted_home_score, predicted_away_score,
+           created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(pool_id, game_id, user_id) DO UPDATE SET
+           predicted_home_score = excluded.predicted_home_score,
+           predicted_away_score = excluded.predicted_away_score,
+           updated_at = excluded.updated_at`,
+      )
+      .bind(
+        predictionId,
+        poolId,
+        gameId,
+        user.id,
+        parsed.data.predicted_home_score,
+        parsed.data.predicted_away_score,
+        nowIso,
+        nowIso,
+      ),
+    prepareActivityLogStatement(db, {
+      pool_id: poolId,
+      actor_user_id: user.id,
+      game_id: gameId,
+      action: existingPred ? 'PREDICTION_UPDATED' : 'PREDICTION_SAVED',
+      metadata: {
+        matchup,
+        away_team: game.away_team,
+        home_team: game.home_team,
+        predicted_away_score: parsed.data.predicted_away_score,
+        predicted_home_score: parsed.data.predicted_home_score,
+      },
+      created_at: nowIso,
+    }),
+  ]);
 
   const saved = await db
     .prepare('SELECT * FROM predictions WHERE pool_id = ? AND game_id = ? AND user_id = ? LIMIT 1')
@@ -133,12 +157,19 @@ gamesRoutes.put('/:poolId/predictions/batch', async (c) => {
     );
   }
 
-  const { results: poolGames } = await db
-    .prepare('SELECT id, label, status, kickoff_at FROM games WHERE pool_id = ?')
-    .bind(poolId)
-    .all<Pick<GameRow, 'id' | 'label' | 'status' | 'kickoff_at'>>();
+  const [poolGamesRes, existingPredsRes] = await Promise.all([
+    db
+      .prepare('SELECT id, label, away_team, home_team, status, kickoff_at FROM games WHERE pool_id = ?')
+      .bind(poolId)
+      .all<Pick<GameRow, 'id' | 'label' | 'away_team' | 'home_team' | 'status' | 'kickoff_at'>>(),
+    db
+      .prepare('SELECT game_id FROM predictions WHERE pool_id = ? AND user_id = ?')
+      .bind(poolId, user.id)
+      .all<{ game_id: string }>(),
+  ]);
 
-  const gameMap = new Map(poolGames.map((g) => [g.id, g]));
+  const gameMap = new Map(poolGamesRes.results.map((g) => [g.id, g]));
+  const existingGameIds = new Set(existingPredsRes.results.map((p) => p.game_id));
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const statements: D1PreparedStatement[] = [];
@@ -161,6 +192,9 @@ gamesRoutes.put('/:poolId/predictions/batch', async (c) => {
         409,
       );
     }
+
+    const matchup =
+      game.away_team && game.home_team ? `${game.away_team} @ ${game.home_team}` : game.label;
 
     statements.push(
       db
@@ -185,11 +219,25 @@ gamesRoutes.put('/:poolId/predictions/batch', async (c) => {
           nowIso,
           nowIso,
         ),
+      prepareActivityLogStatement(db, {
+        pool_id: poolId,
+        actor_user_id: user.id,
+        game_id: item.game_id,
+        action: existingGameIds.has(item.game_id) ? 'PREDICTION_UPDATED' : 'PREDICTION_SAVED',
+        metadata: {
+          matchup,
+          away_team: game.away_team,
+          home_team: game.home_team,
+          predicted_away_score: item.predicted_away_score,
+          predicted_home_score: item.predicted_home_score,
+        },
+        created_at: nowIso,
+      }),
     );
   }
 
   await db.batch(statements);
-  return c.json({ saved_count: statements.length });
+  return c.json({ saved_count: parsed.data.predictions.length });
 });
 
 // GET /api/pools/:poolId/games/:gameId/predictions — Anti-copy prediction visibility
@@ -358,6 +406,24 @@ gamesRoutes.patch('/:poolId/games/:gameId', async (c) => {
     .bind(gameId, poolId)
     .first<GameRow>();
 
+  const matchup =
+    nextAwayTeam && nextHomeTeam ? `${nextAwayTeam} @ ${nextHomeTeam}` : nextLabel;
+  const logAction =
+    input.predictions_revealed === true
+      ? 'GAME_REVEALED'
+      : input.predictions_revealed === false
+        ? 'GAME_HIDDEN'
+        : 'GAME_UPDATED';
+
+  await insertActivityLog(db, {
+    pool_id: poolId,
+    actor_user_id: user.id,
+    game_id: gameId,
+    action: logAction,
+    metadata: { matchup },
+    created_at: nowIso,
+  });
+
   return c.json({ game: updated });
 });
 
@@ -483,6 +549,21 @@ gamesRoutes.post('/:poolId/games/:gameId/finish', async (c) => {
         ),
     );
   }
+
+  statements.push(
+    prepareActivityLogStatement(db, {
+      pool_id: poolId,
+      actor_user_id: user.id,
+      game_id: gameId,
+      action: 'GAME_FINISHED',
+      metadata: {
+        matchup: `${game.away_team} @ ${game.home_team}`,
+        actual_away_score,
+        actual_home_score,
+      },
+      created_at: nowIso,
+    }),
+  );
 
   await db.batch(statements);
 

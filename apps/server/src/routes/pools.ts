@@ -15,9 +15,12 @@ import type { AppEnv } from '../types.ts';
 import {
   buildGameDTO,
   buildLeaderboard,
+  formatActivityLogDTO,
   getPoolMembership,
+  insertActivityLog,
   parseScoringConfig,
   recalculatePoolScores,
+  type ActivityLogRow,
   type GameRow,
   type PoolRow,
   type PredictionRow,
@@ -289,6 +292,13 @@ poolsRoutes.post('/join', async (c) => {
   )
     .bind(pool.id, user.id, nowIso)
     .run();
+
+  await insertActivityLog(c.env.DB, {
+    pool_id: pool.id,
+    actor_user_id: user.id,
+    action: 'MEMBER_JOINED',
+    created_at: nowIso,
+  });
 
   return c.json(
     {
@@ -567,6 +577,14 @@ poolsRoutes.patch('/:poolId', async (c) => {
     recalculatedGames = await recalculatePoolScores(db, poolId, nextConfig);
   }
 
+  await insertActivityLog(db, {
+    pool_id: poolId,
+    actor_user_id: user.id,
+    action: 'POOL_SETTINGS_UPDATED',
+    metadata: { scoring_changed: scoringChanged },
+    created_at: nowIso,
+  });
+
   return c.json({
     name: nextName,
     description: nextDescription,
@@ -637,10 +655,22 @@ poolsRoutes.patch('/:poolId/members/:userId', async (c) => {
     }
   }
 
+  const targetUser = await db
+    .prepare('SELECT name FROM users WHERE id = ? LIMIT 1')
+    .bind(targetUserId)
+    .first<{ name: string }>();
+
   await db
     .prepare('UPDATE pool_members SET role = ? WHERE pool_id = ? AND user_id = ?')
     .bind(parsed.data.role, poolId, targetUserId)
     .run();
+
+  await insertActivityLog(db, {
+    pool_id: poolId,
+    actor_user_id: user.id,
+    action: 'MEMBER_ROLE_UPDATED',
+    metadata: { role: parsed.data.role, target_name: targetUser?.name ?? 'Membro' },
+  });
 
   return c.json({ user_id: targetUserId, role: parsed.data.role });
 });
@@ -688,6 +718,13 @@ poolsRoutes.delete('/:poolId/members/:userId', async (c) => {
     }
   }
 
+  const targetUser = isSelf
+    ? null
+    : await db
+        .prepare('SELECT name FROM users WHERE id = ? LIMIT 1')
+        .bind(targetUserId)
+        .first<{ name: string }>();
+
   await db.batch([
     db
       .prepare('DELETE FROM predictions WHERE pool_id = ? AND user_id = ?')
@@ -697,5 +734,68 @@ poolsRoutes.delete('/:poolId/members/:userId', async (c) => {
       .bind(poolId, targetUserId),
   ]);
 
+  await insertActivityLog(db, {
+    pool_id: poolId,
+    actor_user_id: user.id,
+    action: isSelf ? 'MEMBER_LEFT' : 'MEMBER_REMOVED',
+    metadata: isSelf ? undefined : { target_name: targetUser?.name ?? 'Participante' },
+  });
+
   return c.json({ removed: true, user_id: targetUserId });
+});
+
+// GET /api/pools/:poolId/logs — Transparent activity log (prediction scores masked until revealed)
+poolsRoutes.get('/:poolId/logs', async (c) => {
+  const user = c.get('user');
+  const poolId = c.req.param('poolId');
+  const rawLimit = Number.parseInt(c.req.query('limit') ?? '60', 10);
+  const limit = Number.isNaN(rawLimit) ? 60 : Math.max(1, Math.min(100, rawLimit));
+  const db = c.env.DB;
+
+  const membership = await getPoolMembership(db, poolId, user.id);
+  if (!membership) {
+    return c.json({ error: 'Você não é membro deste bolão.', code: 'FORBIDDEN' }, 403);
+  }
+
+  const [poolRow, gamesRes, logsRes] = await Promise.all([
+    db
+      .prepare('SELECT predictions_visibility_mode FROM pools WHERE id = ? LIMIT 1')
+      .bind(poolId)
+      .first<Pick<PoolRow, 'predictions_visibility_mode'>>(),
+    db
+      .prepare(
+        `SELECT id, status, kickoff_at, predictions_revealed, away_team, home_team, label
+         FROM games
+         WHERE pool_id = ?`,
+      )
+      .bind(poolId)
+      .all<
+        Pick<
+          GameRow,
+          'id' | 'status' | 'kickoff_at' | 'predictions_revealed' | 'away_team' | 'home_team' | 'label'
+        >
+      >(),
+    db
+      .prepare(
+        `SELECT l.id, l.pool_id, l.actor_user_id, u.name AS actor_name, u.avatar_url AS actor_avatar_url,
+                l.game_id, l.action, l.metadata_json, l.created_at
+         FROM pool_activity_logs l
+         JOIN users u ON u.id = l.actor_user_id
+         WHERE l.pool_id = ?
+         ORDER BY l.created_at DESC
+         LIMIT ?`,
+      )
+      .bind(poolId, limit)
+      .all<ActivityLogRow>(),
+  ]);
+
+  const gamesMap = new Map(gamesRes.results.map((g) => [g.id, g]));
+  const visibilityMode = poolRow?.predictions_visibility_mode ?? 'AUTO_ON_KICKOFF';
+  const nowMs = Date.now();
+
+  const logs = logsRes.results.map((row) =>
+    formatActivityLogDTO(row, user.id, gamesMap, visibilityMode, nowMs),
+  );
+
+  return c.json({ logs });
 });
