@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CalendarDays, Lock, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
+import { FootballFieldBackdrop } from '@/components/FootballFieldBackdrop';
 import { NflBrandMark } from '@/components/NflBrandMark';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -39,9 +40,11 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="stadium-bg flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="animate-fade-up w-full max-w-[440px]">
-        <div className="broadcast-card overflow-hidden rounded-2xl">
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      <FootballFieldBackdrop />
+
+      <div className="animate-fade-up relative z-10 w-full max-w-[440px]">
+        <div className="overflow-hidden rounded-2xl border border-[#263242] bg-[#0E131B]/95 shadow-2xl backdrop-blur-md">
           {/* Brand Header */}
           <div className="border-b border-[#222936] px-6 pb-6 pt-7 sm:px-8">
             <div className="flex items-center gap-3.5">
