@@ -88,8 +88,8 @@ export const GameCard: React.FC<GameCardProps> = ({
   onSavePrediction,
   onToggleReveal,
 }) => {
-  const defaultAway = game.my_prediction?.predicted_away_score ?? 20;
-  const defaultHome = game.my_prediction?.predicted_home_score ?? 24;
+  const defaultAway = game.my_prediction?.predicted_away_score ?? 0;
+  const defaultHome = game.my_prediction?.predicted_home_score ?? 0;
 
   const [localAway, setLocalAway] = useState<number>(draft?.away ?? defaultAway);
   const [localHome, setLocalHome] = useState<number>(draft?.home ?? defaultHome);
@@ -104,8 +104,8 @@ export const GameCard: React.FC<GameCardProps> = ({
       setLocalAway(draft.away);
       setLocalHome(draft.home);
     } else {
-      setLocalAway(game.my_prediction?.predicted_away_score ?? 20);
-      setLocalHome(game.my_prediction?.predicted_home_score ?? 24);
+      setLocalAway(game.my_prediction?.predicted_away_score ?? 0);
+      setLocalHome(game.my_prediction?.predicted_home_score ?? 0);
     }
   }, [
     draft,
@@ -121,9 +121,10 @@ export const GameCard: React.FC<GameCardProps> = ({
     setLocalHome(nextHome);
     if (onDraftChange) {
       const matchesSaved =
-        game.my_prediction !== null &&
-        game.my_prediction.predicted_away_score === nextAway &&
-        game.my_prediction.predicted_home_score === nextHome;
+        (game.my_prediction !== null &&
+          game.my_prediction.predicted_away_score === nextAway &&
+          game.my_prediction.predicted_home_score === nextHome) ||
+        (game.my_prediction === null && nextAway === 0 && nextHome === 0);
       onDraftChange(game.id, matchesSaved ? null : { away: nextAway, home: nextHome });
     }
   };
@@ -441,7 +442,7 @@ export const GameCard: React.FC<GameCardProps> = ({
               </div>
             </div>
 
-            {isTie ? (
+            {isTie && (awayScore > 0 || Boolean(draft)) ? (
               <p className="mt-3 rounded-lg border border-red-500/35 bg-red-500/10 py-1.5 text-center text-xs font-semibold text-red-300">
                 {tieMessage}
               </p>
