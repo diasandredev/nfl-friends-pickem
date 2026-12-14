@@ -1,7 +1,7 @@
 <div align="center">
   <img src="apps/web/public/icon.svg" alt="NFL Friends Pick'em Logo" width="96" />
   <h1>NFL Friends Pick'em</h1>
-  <p>A responsive (desktop &amp; mobile PWA) NFL Pick'em web app for private friend leagues — featuring automatic ESPN schedule &amp; score sync, flexible per-round scoring rules, anti-copy kickoff locks, and single-domain edge deployment on Cloudflare Workers + D1 (Free Tier).</p>
+  <p>A responsive (desktop &amp; mobile PWA) NFL Pick'em web app for private friend leagues — featuring automatic ESPN schedule &amp; score sync, flexible per-round scoring rules, anti-copy kickoff locks, activity logs, and single-domain edge deployment on Cloudflare Workers + D1.</p>
 </div>
 
 ---
@@ -11,7 +11,7 @@
 ### 🏈 Flexible League Formats & ESPN Sync
 - **Configurable Competition Scope**: Create leagues for **Playoffs Only** (`PLAYOFFS`), **Regular Season** (`REGULAR_SEASON`), or **Full Season** (`FULL_SEASON`).
 - **Automatic ESPN Sync**: Fetches official matchups, kickoff timestamps (stored in UTC and displayed in each user's local timezone), and final scores from the public ESPN scoreboard API — automatically skipping the Pro Bowl and mapping Wild Card through Super Bowl.
-- **Cloudflare Free Tier Friendly**: Lightweight daily cron (`0 9 * * *`), 6-hour on-demand stale sync, idempotent D1 upsert skipping (zero writes when unchanged), plus a manual **Sync ESPN** trigger for commissioners.
+- **Lightweight Edge Sync**: Daily scheduled cron (`0 9 * * *`), 6-hour on-demand stale sync, idempotent D1 upserts (skipping unchanged games), plus a manual **Sync ESPN** trigger for commissioners.
 
 ### 🏆 Customizable Scoring Engine (`calculateGamePoints`)
 1. **Criterion A — Winner Pick (Base):** `+3 pts` (`points_winner`), awarded independently from score bonuses.
@@ -62,6 +62,7 @@ nfl-friends-pickem/
 - `PATCH /api/pools/:poolId` & `DELETE /api/pools/:poolId` — Update pool settings (with automatic score recalculation) or delete pool
 - `PATCH /api/pools/:poolId/members/:userId` & `DELETE /api/pools/:poolId/members/:userId` — Promote/demote commissioners, remove a member, or leave pool (`me`)
 - `GET /api/pools/:poolId/leaderboard` — Overall or filtered (`?round=`, `?week=`) standings
+- `GET /api/pools/:poolId/logs` — Pool activity &amp; audit logs (prediction scores masked server-side until revealed)
 - `POST /api/pools/:poolId/sync` — Commissioner triggers immediate ESPN sync
 - `PUT /api/pools/:poolId/games/:gameId/prediction` & `PUT /api/pools/:poolId/predictions/batch` — Save single or batch predictions before kickoff
 - `GET /api/pools/:poolId/games/:gameId/predictions` — List game predictions respecting visibility rules
@@ -74,7 +75,7 @@ nfl-friends-pickem/
 
 ### Prerequisites
 - [Bun](https://bun.sh/) (v1.1+)
-- A Cloudflare account (free tier supported) for production deploys
+- A Cloudflare account for production deploys
 
 ### Local Development
 
@@ -104,7 +105,7 @@ nfl-friends-pickem/
 
 ---
 
-## Deployment (Cloudflare Workers + D1 — Free Tier)
+## Deployment (Cloudflare Workers + D1)
 
 1. Authenticate Wrangler and create your D1 database:
    ```bash
